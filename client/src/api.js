@@ -249,6 +249,22 @@ export const SalesDaily = {
   }
 };
 
+// "Sales Summary and Cost": ανά κατάστημα, ΑΘΡΟΙΣΤΙΚΑ για την περίοδο του report (π.χ. 01/05 έως
+// 27/10) — Sales, Taxes, Discounts, Costs, Transactions. id = `${start}|${end}|${store}`.
+export const SalesCost = {
+  async list() {
+    const data = await fetchAllRows('sales_cost');
+    return data.map(rowToRecord);
+  },
+  async upsertMany(rows) {
+    if (!rows.length) return [];
+    const payload = rows.map((r) => ({ id: r.id, data: r, updated_at: new Date().toISOString() }));
+    const { data, error } = await supabase.from('sales_cost').upsert(payload, { onConflict: 'id' }).select();
+    if (error) throw error;
+    return data.map(rowToRecord);
+  }
+};
+
 export const SalesProducts = {
   async list() {
     const data = await fetchAllRows('sales_products');
@@ -399,6 +415,16 @@ export const Destructions = {
 // — καταγράφονται εδώ αντί να χάνονται σιωπηλά, ώστε να φαίνονται και να μπορούν
 // να διαγραφούν αργότερα (Super User ή ρόλος "Χρήστης").
 export const DeliveryShortages = {
+  async update(id, body) {
+    const { data, error } = await supabase
+      .from('delivery_shortages')
+      .update({ data: { ...body, id }, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw error;
+    return rowToRecord(data);
+  },
   async list() {
     const data = await fetchAllRows('delivery_shortages', { orderBy: 'updated_at', ascending: false });
     return data.map(rowToRecord);
@@ -482,6 +508,214 @@ export const NcAttachments = {
   },
   async remove(id) {
     const { error } = await supabase.from('nc_attachments').delete().eq('id', id);
+    if (error) throw error;
+  }
+};
+
+export const DeliveryNotes = {
+  async list() {
+    const data = await fetchAllRows('delivery_notes', { orderBy: 'updated_at', ascending: false });
+    return data.map(rowToRecord);
+  },
+  async create(body) {
+    const { data: userData } = await supabase.auth.getUser();
+    const user = userData?.user;
+    const id = newId();
+    const record = { ...body, id, createdBy: user?.id || null, createdByEmail: user?.email || null, createdAt: new Date().toISOString() };
+    const { data, error } = await supabase.from('delivery_notes').insert({ id, data: record }).select().single();
+    if (error) throw error;
+    return rowToRecord(data);
+  },
+  async update(id, body) {
+    const { data, error } = await supabase
+      .from('delivery_notes')
+      .update({ data: { ...body, id }, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw error;
+    return rowToRecord(data);
+  },
+  async remove(id) {
+    const { error } = await supabase.from('delivery_notes').delete().eq('id', id);
+    if (error) throw error;
+  }
+};
+
+export const CustomerOffers = {
+  async list() {
+    const data = await fetchAllRows('customer_offers', { orderBy: 'updated_at', ascending: false });
+    return data.map(rowToRecord);
+  },
+  async create(body) {
+    const { data: userData } = await supabase.auth.getUser();
+    const user = userData?.user;
+    const id = newId();
+    const record = { ...body, id, createdBy: user?.id || null, createdByEmail: user?.email || null, createdAt: new Date().toISOString() };
+    const { data, error } = await supabase.from('customer_offers').insert({ id, data: record }).select().single();
+    if (error) throw error;
+    return rowToRecord(data);
+  },
+  async update(id, body) {
+    const { data, error } = await supabase
+      .from('customer_offers')
+      .update({ data: { ...body, id }, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw error;
+    return rowToRecord(data);
+  },
+  async remove(id) {
+    const { error } = await supabase.from('customer_offers').delete().eq('id', id);
+    if (error) throw error;
+  }
+};
+
+export const FollowupTasks = {
+  async list() {
+    const data = await fetchAllRows('followup_tasks', { orderBy: 'updated_at', ascending: false });
+    return data.map(rowToRecord);
+  },
+  async create(body) {
+    const id = newId();
+    const record = { ...body, id, createdAt: new Date().toISOString() };
+    const { data, error } = await supabase.from('followup_tasks').insert({ id, data: record }).select().single();
+    if (error) throw error;
+    return rowToRecord(data);
+  },
+  async update(id, body) {
+    const { data, error } = await supabase
+      .from('followup_tasks')
+      .update({ data: { ...body, id }, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw error;
+    return rowToRecord(data);
+  },
+  async remove(id) {
+    const { error } = await supabase.from('followup_tasks').delete().eq('id', id);
+    if (error) throw error;
+  }
+};
+
+export const Tasks2 = {
+  async list() {
+    const data = await fetchAllRows('tasks2', { orderBy: 'updated_at', ascending: false });
+    return data.map(rowToRecord);
+  },
+  async create(body) {
+    const id = newId();
+    const record = { ...body, id, createdAt: new Date().toISOString() };
+    const { data, error } = await supabase.from('tasks2').insert({ id, data: record }).select().single();
+    if (error) throw error;
+    return rowToRecord(data);
+  },
+  async update(id, body) {
+    const { data, error } = await supabase.from('tasks2').update({ data: { ...body, id }, updated_at: new Date().toISOString() }).eq('id', id).select().single();
+    if (error) throw error;
+    return rowToRecord(data);
+  },
+  async saveConfig(id, body) {
+    const { error } = await supabase.from('tasks2').upsert({ id, data: { ...body, id }, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+    if (error) throw error;
+  },
+  async remove(id) {
+    const { error } = await supabase.from('tasks2').delete().eq('id', id);
+    if (error) throw error;
+  }
+};
+
+// Πλανόγραμμα: πωλήσεις (τελευταία παρτίδα ανά κατάστημα) + αποθηκευμένη διάταξη ραφιών
+export const Planogram = {
+  async sales() {
+    const { data, error } = await supabase.rpc('planogram_sales');
+    if (error) throw error;
+    return data || [];
+  },
+  async configs() {
+    const data = await fetchAllRows('planogram_config');
+    return data.map(rowToRecord);
+  },
+  async saveConfig(store, config) {
+    const { error } = await supabase.from('planogram_config').upsert({ id: store, data: { ...config, id: store }, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+    if (error) throw error;
+  },
+  async resetConfig(store) {
+    const { error } = await supabase.from('planogram_config').delete().eq('id', store);
+    if (error) throw error;
+  }
+};
+
+
+// Ρυθμίσεις ημερολογίου παραγγελιών (ημέρες λήξης ανά κατηγορία/κωδικό, ημέρες κάλυψης)
+export const OrdersSettings = {
+  async get() {
+    const { data, error } = await supabase.from('orders_settings').select('data').eq('id', 'main').maybeSingle();
+    if (error) throw error;
+    return (data && data.data) || null;
+  },
+  async save(body) {
+    const { error } = await supabase.from('orders_settings').upsert({ id: 'main', data: body, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+    if (error) throw error;
+  }
+};
+
+export const Surveys = {
+  async list() {
+    const data = await fetchAllRows('satisfaction_surveys', { orderBy: 'updated_at', ascending: false });
+    return data.map(rowToRecord);
+  },
+  async create(body) {
+    const id = newId();
+    const record = { ...body, id, createdAt: new Date().toISOString() };
+    const { data, error } = await supabase.from('satisfaction_surveys').insert({ id, data: record }).select().single();
+    if (error) throw error;
+    return rowToRecord(data);
+  },
+  async update(id, body) {
+    const { data, error } = await supabase
+      .from('satisfaction_surveys')
+      .update({ data: { ...body, id }, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw error;
+    return rowToRecord(data);
+  },
+  async remove(id) {
+    const { error } = await supabase.from('satisfaction_surveys').delete().eq('id', id);
+    if (error) throw error;
+  }
+};
+
+export const TemperatureLogs = {
+  async update(id, body) {
+    const { data, error } = await supabase
+      .from('temperature_logs')
+      .update({ data: { ...body, id }, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw error;
+    return rowToRecord(data);
+  },
+  async list() {
+    const data = await fetchAllRows('temperature_logs', { orderBy: 'updated_at', ascending: false });
+    return data.map(rowToRecord);
+  },
+  async create(body) {
+    const { data: userData } = await supabase.auth.getUser();
+    const user = userData?.user;
+    const id = newId();
+    const record = { ...body, id, userId: user?.id || null, userEmail: user?.email || null, at: new Date().toISOString() };
+    const { data, error } = await supabase.from('temperature_logs').insert({ id, data: record }).select().single();
+    if (error) throw error;
+    return rowToRecord(data);
+  },
+  async remove(id) {
+    const { error } = await supabase.from('temperature_logs').delete().eq('id', id);
     if (error) throw error;
   }
 };
@@ -713,6 +947,54 @@ export const PendingInstallations = {
   }
 };
 
+// Παραγγελίες εξοπλισμού προς τον κατασκευαστή (ανά κατάστημα: διεύθυνση, τι εξοπλισμός,
+// επιθυμητή ημερομηνία). Αυτόνομο πεδίο, ίδια λογική με τις Εκκρεμείς Εγκαταστάσεις.
+export const ManufacturerOrders = {
+  async list() {
+    const data = await fetchAllRows('manufacturer_orders', { orderBy: 'updated_at', ascending: false });
+    return data.map(rowToRecord);
+  },
+  async create(body) {
+    const id = newId();
+    const record = { id, store: '', address: '', equipment: [], targetDate: '', notes: '', ...body, id };
+    const { data, error } = await supabase
+      .from('manufacturer_orders')
+      .insert({ id: record.id, data: record })
+      .select()
+      .single();
+    if (error) throw error;
+    return rowToRecord(data);
+  },
+  async update(id, body) {
+    const record = { ...body, id };
+    const { data, error } = await supabase
+      .from('manufacturer_orders')
+      .update({ data: record, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw error;
+    return rowToRecord(data);
+  },
+  async remove(id) {
+    const { error } = await supabase.from('manufacturer_orders').delete().eq('id', id);
+    if (error) throw error;
+  },
+  async saveRecord(id, record) {
+    const { error } = await supabase
+      .from('manufacturer_orders')
+      .upsert({ id, data: { ...record, id }, updated_at: new Date().toISOString() });
+    if (error) throw error;
+  },
+  // Τιμοκατάλογος κατασκευαστή: ειδική εγγραφή με id '__prices__' στον ίδιο πίνακα.
+  async savePrices(prices, id = '__prices__') {
+    const { error } = await supabase
+      .from('manufacturer_orders')
+      .upsert({ id, data: { id, isPriceList: true, prices }, updated_at: new Date().toISOString() });
+    if (error) throw error;
+  }
+};
+
 // Μηνιαία απογραφή αποθέματος F&B ανά κατάστημα (συνολική αξία σε €, ΟΧΙ ανά προϊόν) —
 // Απογραφή Έναρξης / Απογραφή Λήξης καταχωρούνται χειροκίνητα εδώ· οι ενδιάμεσες κινήσεις
 // (Παραλαβές, Καταστροφές, Πωλήσεις) υπολογίζονται ΑΥΤΟΜΑΤΑ στο FBInventoryView.jsx από
@@ -917,5 +1199,21 @@ export const Auth = {
     const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).single();
     if (error) throw error;
     return data;
+  }
+};
+
+// Διαδικασία ανοίγματος καταστήματος: μία εγγραφή ανά κατάστημα (id = όνομα καταστήματος)
+export const StoreOpenings = {
+  async list() {
+    const data = await fetchAllRows('store_openings');
+    return data.map(rowToRecord);
+  },
+  async save(store, body) {
+    const { error } = await supabase.from('store_openings').upsert({ id: store, data: { ...body, id: store, store }, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+    if (error) throw error;
+  },
+  async remove(store) {
+    const { error } = await supabase.from('store_openings').delete().eq('id', store);
+    if (error) throw error;
   }
 };
