@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import { supabase } from '../api.js';
 import { tr } from '../i18n-gr.js';
 
