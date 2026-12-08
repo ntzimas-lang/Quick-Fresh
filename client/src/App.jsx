@@ -34,8 +34,6 @@ const StoreOpeningView = lazy(() => import('./components/StoreOpeningView.jsx'))
 const PlanogramView = lazy(() => import('./components/PlanogramView.jsx'));
 const PriceLabelsView = lazy(() => import('./components/PriceLabelsView.jsx'));
 const InventoryView = lazy(() => import('./components/InventoryView.jsx'));
-const DriverMapView = lazy(() => import('./components/DriverMapView.jsx'));
-import DriverTracker from './components/DriverTracker.jsx';
 const OrdersCalendarView = lazy(() => import('./components/OrdersCalendarView.jsx'));
 const followupDueCount = (list) => { const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); return (list || []).filter((x) => x.id !== 'config-categories' && x.kind !== 'config' && x.status !== 'done' && x.reminderDate && x.reminderDate <= d).length; };
 import { contractAlertCount } from './contractUtils.js';
@@ -332,14 +330,6 @@ export default function App() {
           >
             <NavLabel icon="entry">{tr('Ημερολόγιο παραγγελιών')}</NavLabel>
           </button>
-          {(role === 'super_user' || role === 'user') && (
-            <button
-              className={'nav-item' + (view === 'drivermap' ? ' active' : '')}
-              onClick={() => setView('drivermap')}
-            >
-              <NavLabel icon="entry">{tr('Χάρτης οδηγού')}</NavLabel>
-            </button>
-          )}
           {role !== 'driver' && (
             <button
               className={'nav-item' + (view === 'planogram' ? ' active' : '')}
@@ -538,7 +528,6 @@ export default function App() {
       </aside>
       )}
       <main className={'main' + (!sidebarOpen ? ' main-collapsed' : '')}>
-        {role === 'driver' && session && session.user && <DriverTracker userId={session.user.id} name={profile?.name || profile?.email} />}
         <section className={'view' + (view === 'temperature' ? ' active' : '')}>
           {isSeen('temperature') && <Suspense fallback={<div style={{ padding: 24, color: '#97a2b0' }}>{tr('Φόρτωση…')}</div>}>
           <TemperatureView canWrite={role === 'driver' || role === 'user' || role === 'super_user'} canDelete={role === 'super_user' || role === 'user'} active={view === 'temperature'} onSaved={refreshAlertCounts} />
@@ -722,11 +711,6 @@ export default function App() {
             </Suspense>}
           </section>
         )}
-        <section className={'view' + (view === 'drivermap' ? ' active' : '')}>
-          {isSeen('drivermap') && (role === 'super_user' || role === 'user') && <Suspense fallback={<div style={{ padding: 24, color: '#97a2b0' }}>{tr('Φόρτωση…')}</div>}>
-            <DriverMapView canEdit active={view === 'drivermap'} />
-          </Suspense>}
-        </section>
         <section className={'view' + (view === 'orderscal' ? ' active' : '')}>
           {isSeen('orderscal') && <Suspense fallback={<div style={{ padding: 24, color: '#97a2b0' }}>{tr('Φόρτωση…')}</div>}>
             <OrdersCalendarView canEdit={role === 'super_user' || role === 'user'} active={view === 'orderscal'} />
