@@ -22,7 +22,7 @@ const REASON_TYPES = [
   { key: 'other', labelKey: 'x_reason_type_other' }
 ];
 
-const REPORT_COLUMNS = [
+const ALL_REPORT_COLUMNS = [
   { key: 'itemCode', labelKey: 'r_col_itemCode' },
   { key: 'description', labelKey: 'r_col_description' },
   { key: 'store', labelKey: 'r_col_store' },
@@ -45,13 +45,24 @@ function getRowValue(d, key) {
   return '';
 }
 
-export default function DestructionsReportView({ canDelete = false, onNewDestruction, jumpToSearch = null, onConsumeJump }) {
+import SamplingEntryModal from './SamplingEntryModal.jsx';
+import { PendingDestructionsPanel } from './PendingDestructions.jsx';
+import DateInput from './DateInput.jsx';
+
+export default function DestructionsReportView({ canDelete = false, canEdit = false, onNewDestruction, jumpToSearch = null, onConsumeJump, mode = 'store', active = true, onChanged }) {
   const { t } = useLanguage();
-  const [destructions, setDestructions] = useState([]);
+  const [allDestructions, setDestructions] = useState([]);
+  // Δύο σελίδες: 'store' = καταστροφές καταστημάτων (ό,τι δεν είναι δειγματισμός), 'sample' = δειγματισμός.
+  const showReason = mode === 'sample';
+  const REPORT_COLUMNS = useMemo(() => ALL_REPORT_COLUMNS.filter((c) => showReason || c.key !== 'reason'), [showReason]);
+  const destructions = useMemo(() => allDestructions.filter((d) => (mode === 'sample' ? ['sample', 'management', 'other'].includes(d.reasonType) : !['sample', 'management', 'other'].includes(d.reasonType))), [allDestructions, mode]);
+  const pageTitle = mode === 'sample' ? t('nav_destructions_sample') : t('nav_destructions_store');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [deleteError, setDeleteError] = useState('');
   const [storeFilter, setStoreFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [showSampling, setShowSampling] = useState(false);
   const [search, setSearch] = useState('');
 
   // Άφιξη από την καθολική αναζήτηση (sidebar) — γεμίζει το πεδίο αναζήτησης εδώ.
@@ -94,7 +105,7 @@ export default function DestructionsReportView({ canDelete = false, onNewDestruc
 
   useEffect(() => {
     load();
-  }, []);
+  }, [active]);
 
   function load() {
     setLoading(true);
@@ -176,6 +187,7 @@ export default function DestructionsReportView({ canDelete = false, onNewDestruc
   const filtered = useMemo(() => {
     let rows = destructions;
     if (storeFilter !== 'all') rows = rows.filter((d) => d.store === storeFilter);
+    if (typeFilter !== 'all') rows = rows.filter((d) => (d.reasonType || 'waste') === typeFilter);
     if (search.trim()) {
       const q = search.trim().toLowerCase();
       rows = rows.filter((d) =>
@@ -213,7 +225,7 @@ export default function DestructionsReportView({ canDelete = false, onNewDestruc
       sorted.sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt));
     }
     return sorted;
-  }, [destructions, storeFilter, search, columnFilters, sortKey, sortDir]);
+  }, [destructions, storeFilter, typeFilter, search, columnFilters, sortKey, sortDir]);
 
   function exportPDF() {
     const doc = new jsPDF({ orientation: 'landscape' });
@@ -221,32 +233,33 @@ export default function DestructionsReportView({ canDelete = false, onNewDestruc
     doc.addFont('DejaVuSans.ttf', 'DejaVuSans', 'normal');
     doc.setFont('DejaVuSans', 'normal');
     doc.setFontSize(12);
-    doc.text(`Quick & Fresh — ${t('title_destructions_report')}`, 14, 12);
+    doc.text(`Quick & Fresh — ${pageTitle}`, 14, 12);
     autoTable(doc, {
       startY: 18,
-      head: [[t('r_col_itemCode'), t('r_col_description'), t('r_col_store'), t('r_col_quantity'), t('x_reason_type_label'), t('x_col_reason'), t('x_col_date'), t('r_col_createdBy')]],
+      head: [[t('r_col_itemCode'), t('r_col_description'), t('r_col_store'), t('r_col_quantity'), t('x_reason_type_label'), ...(showReason ? [t('x_col_reason')] : []),t('x_col_date'), t('r_col_createdBy')]],
       body: filtered.map((d) => [
         d.productItemCode || '',
         d.productDescription || '',
         d.store || '',
         d.quantity ?? '',
         reasonTypeLabel(d.reasonType || 'waste'),
-        d.reason || '',
+        ...(showReason ? [d.reason || ''] : []),
         formatDate(d.date || d.createdAt),
         d.destroyedByEmail || ''
       ]),
       styles: { fontSize: 8, cellPadding: 2, font: 'DejaVuSans' },
       headStyles: { fillColor: [192, 57, 43], font: 'DejaVuSans' }
     });
-    doc.save(`quick-fresh-katastrofes-${new Date().toISOString().slice(0, 10)}.pdf`);
+    doc.save(`quick-fresh-${mode === 'sample' ? 'deigmatismos' : 'katastrofes'}-${new Date().toISOString().slice(0, 10)}.pdf`);
   }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      {showSampling && <SamplingEntryModal onClose={() => setShowSampling(false)} onSaved={load} />}
       <div style={{ padding: '14px 20px', borderBottom: '1px solid #e1e5ea', background: '#fff', display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, flexWrap: 'wrap' }}>
-        <strong style={{ fontSize: 15 }}>{t('title_destructions_report')}</strong>
+        <strong style={{ fontSize: 15 }}>{pageTitle}</strong>
         {onNewDestruction && (
-          <button className="btn-primary" style={{ background: '#c0392b' }} onClick={onNewDestruction}>
+          <button className="btn-primary" style={{ background: '#c0392b' }} onClick={mode === 'sample' ? () => setShowSampling(true) : onNewDestruction}>
             + {t('x_new_destruction_button')}
           </button>
         )}
@@ -259,6 +272,12 @@ export default function DestructionsReportView({ canDelete = false, onNewDestruc
           placeholder={t('r_search_placeholder_specific')}
           style={{ marginLeft: 'auto', padding: '6px 10px', borderRadius: 6, border: '1px solid #d7dce2', fontSize: 13, width: 220 }}
         />
+        {mode === 'sample' && (
+          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #d7dce2', fontSize: 13 }}>
+            <option value="all">{t('x_all_types')}</option>
+            {REASON_TYPES.filter((r) => r.key !== 'waste').map((r) => <option key={r.key} value={r.key}>{t(r.labelKey)}</option>)}
+          </select>
+        )}
         <select value={storeFilter} onChange={(e) => setStoreFilter(e.target.value)} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #d7dce2', fontSize: 13 }}>
           <option value="all">{t('r_all_stores')}</option>
           {storeOptions.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -274,7 +293,7 @@ export default function DestructionsReportView({ canDelete = false, onNewDestruc
             <div style={{ fontSize: 24, fontWeight: 700, color: '#16233f' }}>{summary.events}</div>
             <div style={{ fontSize: 11.5, color: '#6b7684' }}>{t('x_total_events')}</div>
           </div>
-          {REASON_TYPES.map((r) => (
+          {REASON_TYPES.filter((r) => (mode === 'sample' ? r.key !== 'waste' : r.key === 'waste')).map((r) => (
             <div key={r.key}>
               <div style={{ fontSize: 24, fontWeight: 700, color: r.key === 'waste' ? '#16233f' : '#e0a500' }}>{summary.byType[r.key]}</div>
               <div style={{ fontSize: 11.5, color: '#6b7684' }}>{t(r.labelKey)}</div>
@@ -294,6 +313,13 @@ export default function DestructionsReportView({ canDelete = false, onNewDestruc
             <span>{editError}</span>
             <button type="button" onClick={() => setEditError('')} style={{ border: 'none', background: 'transparent', color: '#c0392b', cursor: 'pointer', fontWeight: 700 }}>✕</button>
           </div>
+        )}
+        {mode === 'store' && !loading && !error && (
+          <PendingDestructionsPanel
+            list={allDestructions}
+            canDelete={canDelete}
+            onMarked={(upd) => { setDestructions((prev) => prev.map((d) => upd.find((u) => u.id === d.id) || d)); if (onChanged) onChanged(); }}
+          />
         )}
         {loading ? (
           <p style={{ color: '#97a2b0' }}>{t('d_loading')}</p>
@@ -316,7 +342,7 @@ export default function DestructionsReportView({ canDelete = false, onNewDestruc
                     {sortKey === col.key ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
                   </th>
                 ))}
-                {canDelete && <th style={{ padding: '10px 12px' }}></th>}
+                {(canDelete || canEdit) && <th style={{ padding: '10px 12px' }}></th>}
               </tr>
               <tr style={{ background: '#fff', borderBottom: '1px solid #eef1f4' }}>
                 {REPORT_COLUMNS.map((col) => (
@@ -329,7 +355,7 @@ export default function DestructionsReportView({ canDelete = false, onNewDestruc
                     />
                   </th>
                 ))}
-                {canDelete && <th style={{ padding: '4px 12px' }}></th>}
+                {(canDelete || canEdit) && <th style={{ padding: '4px 12px' }}></th>}
               </tr>
             </thead>
             <tbody>
@@ -370,7 +396,7 @@ export default function DestructionsReportView({ canDelete = false, onNewDestruc
                         </select>
                       ) : reasonTypeLabel(d.reasonType || 'waste')}
                     </td>
-                    <td style={{ padding: '10px 12px', color: '#6b7684' }}>
+                    {showReason && <td style={{ padding: '10px 12px', color: '#6b7684' }}>
                       {isEditing ? (
                         <input
                           value={editDraft.reason}
@@ -378,11 +404,11 @@ export default function DestructionsReportView({ canDelete = false, onNewDestruc
                           style={{ width: '100%', padding: '5px 6px', borderRadius: 5, border: '1px solid #d7dce3', fontSize: 12.5 }}
                         />
                       ) : (d.reason || '—')}
-                    </td>
+                    </td>}
                     <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
                       {isEditing ? (
-                        <input
-                          type="date"
+                        <DateInput
+                          
                           value={editDraft.date}
                           onChange={(e) => setEditDraft((prev) => ({ ...prev, date: e.target.value }))}
                           style={{ padding: '5px 6px', borderRadius: 5, border: '1px solid #d7dce3', fontSize: 12.5 }}
@@ -390,7 +416,7 @@ export default function DestructionsReportView({ canDelete = false, onNewDestruc
                       ) : formatDate(d.date || d.createdAt)}
                     </td>
                     <td style={{ padding: '10px 12px', color: '#6b7684' }}>{d.destroyedByEmail || '—'}</td>
-                    {canDelete && (
+                    {(canDelete || canEdit) && (
                       <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
                         {isEditing ? (
                           <>
@@ -415,7 +441,7 @@ export default function DestructionsReportView({ canDelete = false, onNewDestruc
                             >
                               {t('common_edit')}
                             </button>
-                            <button className="btn-danger" style={{ padding: '4px 10px', fontSize: 11.5 }} onClick={() => handleDelete(d.id)}>{t('common_delete')}</button>
+                            {canDelete && <button className="btn-danger" style={{ padding: '4px 10px', fontSize: 11.5 }} onClick={() => handleDelete(d.id)}>{t('common_delete')}</button>}
                           </>
                         )}
                       </td>
